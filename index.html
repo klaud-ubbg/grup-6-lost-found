@@ -1,1 +1,97 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>G6 | Cloud Projects</title><style>body{min-height:100vh;display:grid;place-items:center;background:#070A1F;color:#EAEEFF;font-family:system-ui;text-align:center}b{color:#F5941E}p{color:#99A2D2}a{color:#58D6FF}</style></head><body><div><h1>G6 <b>Lost and Found UBBG</b></h1><p>World online. First deploy coming soon.</p><p><a href="https://cloud-projects.web.id">cloud-projects.web.id</a></p></div></body></html>
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G6 | Lost and Found UBBG</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#070A1F;color:#EAEEFF}
+  header{text-align:center;padding:32px 16px}
+  h1{margin:0} h1 b{color:#F5941E}
+  main{max-width:640px;margin:auto;padding:0 16px 40px}
+  .kartu{background:#141938;border-radius:12px;padding:16px;margin-bottom:12px}
+  input,select,textarea,button{width:100%;padding:11px;margin:5px 0;border-radius:8px;border:1px solid #333A66;font:inherit}
+  button{background:#F5941E;color:#111;border:0;font-weight:600;cursor:pointer}
+  .baris{display:flex;gap:8px}
+  .tag{display:inline-block;padding:2px 10px;border-radius:20px;font-size:13px;color:#111}
+  .Hilang{background:#FF8A8A}.Ditemukan{background:#7EE2A8}
+  .selesai{opacity:.55}
+  .kecil{color:#99A2D2;font-size:14px}
+  .aksi button{width:auto;padding:6px 12px;font-size:14px;margin-right:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lost and Found <b>UBBG</b></h1>
+  <p class="kecil">Laporkan barang hilang atau temuan di kampus</p>
+</header>
+<main>
+  <form id="form" class="kartu">
+    <select id="jenis"><option>Hilang</option><option>Ditemukan</option></select>
+    <input id="barang" placeholder="Nama barang" maxlength="60" required>
+    <input id="lokasi" placeholder="Lokasi" maxlength="60" required>
+    <input id="tanggal" type="date" required>
+    <textarea id="ciri" placeholder="Ciri-ciri barang" maxlength="200" rows="3"></textarea>
+    <input id="kontak" placeholder="Nomor WhatsApp atau email" maxlength="60" required>
+    <button>Kirim laporan</button>
+  </form>
+  <div class="baris">
+    <input id="cari" placeholder="Cari barang atau lokasi">
+    <select id="saring"><option value="">Semua</option><option>Hilang</option><option>Ditemukan</option></select>
+  </div>
+  <p class="kecil">Versi simulasi: data hanya tersimpan di browser ini.</p>
+  <div id="daftar"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let data = [];
+try { data = JSON.parse(localStorage.getItem("laporan")) || []; } catch (e) {}
+
+function simpan() {
+  try { localStorage.setItem("laporan", JSON.stringify(data)); } catch (e) {}
+  tampil();
+}
+function el(tag, teks, kelas) {
+  const x = document.createElement(tag);
+  x.textContent = teks;
+  if (kelas) x.className = kelas;
+  return x;
+}
+function tombol(teks, aksi) {
+  const b = el("button", teks);
+  b.onclick = aksi;
+  return b;
+}
+function tampil() {
+  const q = $("cari").value.toLowerCase(), j = $("saring").value;
+  const hasil = data.filter(d => (!j || d.jenis === j) && (d.barang + " " + d.lokasi).toLowerCase().includes(q));
+  $("daftar").textContent = "";
+  if (!hasil.length) $("daftar").append(el("p", "Belum ada laporan.", "kecil"));
+  for (const d of hasil) {
+    const k = el("div", "", "kartu" + (d.selesai ? " selesai" : ""));
+    const aksi = el("div", "", "aksi");
+    aksi.append(
+      tombol(d.selesai ? "Buka lagi" : "Tandai selesai", () => { d.selesai = !d.selesai; simpan(); }),
+      tombol("Hapus", () => { data.splice(data.indexOf(d), 1); simpan(); })
+    );
+    k.append(el("span", d.jenis, "tag " + d.jenis), el("h3", d.barang),
+      el("div", d.lokasi + " · " + (d.tanggal || ""), "kecil"), el("p", d.ciri || ""),
+      el("p", "Kontak: " + d.kontak), aksi);
+    $("daftar").append(k);
+  }
+}
+$("form").onsubmit = e => {
+  e.preventDefault();
+  const d = {};
+  for (const id of ["jenis", "barang", "lokasi", "tanggal", "ciri", "kontak"]) d[id] = $(id).value.trim();
+  data.unshift(d);
+  $("form").reset();
+  simpan();
+};
+$("cari").oninput = $("saring").onchange = tampil;
+tampil();
+</script>
+</body>
+</html>
