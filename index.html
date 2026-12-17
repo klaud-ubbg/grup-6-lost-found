@@ -19,6 +19,7 @@
   .selesai{opacity:.55}
   .kecil{color:#99A2D2;font-size:14px}
   .aksi button{width:auto;padding:6px 12px;font-size:14px;margin-right:6px}
+  .kartu img{display:block;max-width:100%;border-radius:8px;margin:8px 0}
 </style>
 </head>
 <body>
@@ -33,6 +34,9 @@
     <input id="lokasi" placeholder="Lokasi" maxlength="60" required>
     <input id="tanggal" type="date" required>
     <textarea id="ciri" placeholder="Ciri-ciri barang" maxlength="200" rows="3"></textarea>
+    <label class="kecil">Foto barang (boleh kosong)
+      <input id="foto" type="file" accept="image/*">
+    </label>
     <input id="kontak" placeholder="Nomor WhatsApp atau email" maxlength="60" required>
     <button>Kirim laporan</button>
   </form>
@@ -49,7 +53,8 @@ let data = [];
 try { data = JSON.parse(localStorage.getItem("laporan")) || []; } catch (e) {}
 
 function simpan() {
-  try { localStorage.setItem("laporan", JSON.stringify(data)); } catch (e) {}
+  try { localStorage.setItem("laporan", JSON.stringify(data)); }
+  catch (e) { alert("Penyimpanan penuh. Hapus laporan lama."); }
   tampil();
 }
 function el(tag, teks, kelas) {
@@ -75,16 +80,36 @@ function tampil() {
       tombol(d.selesai ? "Buka lagi" : "Tandai selesai", () => { d.selesai = !d.selesai; simpan(); }),
       tombol("Hapus", () => { data.splice(data.indexOf(d), 1); simpan(); })
     );
-    k.append(el("span", d.jenis, "tag " + d.jenis), el("h3", d.barang),
-      el("div", d.lokasi + " · " + (d.tanggal || ""), "kecil"), el("p", d.ciri || ""),
+    k.append(el("span", d.jenis, "tag " + d.jenis), el("h3", d.barang));
+    if (d.foto) {
+      const img = el("img", "");
+      img.src = d.foto;
+      img.alt = d.barang;
+      k.append(img);
+    }
+    k.append(el("div", d.lokasi + " · " + (d.tanggal || ""), "kecil"), el("p", d.ciri || ""),
       el("p", "Kontak: " + d.kontak), aksi);
     $("daftar").append(k);
   }
 }
-$("form").onsubmit = e => {
+async function kecilkan(file) {
+  const gambar = await createImageBitmap(file);
+  const skala = Math.min(1, 600 / gambar.width);
+  const c = document.createElement("canvas");
+  c.width = gambar.width * skala;
+  c.height = gambar.height * skala;
+  c.getContext("2d").drawImage(gambar, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.7);
+}
+$("form").onsubmit = async e => {
   e.preventDefault();
   const d = {};
   for (const id of ["jenis", "barang", "lokasi", "tanggal", "ciri", "kontak"]) d[id] = $(id).value.trim();
+  const file = $("foto").files[0];
+  if (file) {
+    try { d.foto = await kecilkan(file); }
+    catch (err) { alert("Foto tidak bisa dibaca. Pakai JPG atau PNG."); return; }
+  }
   data.unshift(d);
   $("form").reset();
   simpan();
