@@ -1,46 +1,184 @@
 <!doctype html>
 <html lang="id">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Lost &amp; Found Kampus</title>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lost & Found Kampus UBBG</title>
+<style>
+:root{--bg:#eef3f1;--card:#fff;--ink:#17302b;--mut:#5b706b;--main:#2e2a94;--tag:#ff8200;--lost:#b3402a}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--main);color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+h1{margin:0;font-size:1.5rem}
+main{max-width:760px;margin:auto;padding:16px}
+form,.item{background:var(--card);padding:16px;border-radius:8px;margin-bottom:16px}
+.item{border-left:8px solid var(--tag)}
+.item.Hilang{border-left-color:var(--lost)}
+.item h3{margin:0}
+.item img{max-width:100%;max-height:260px;border-radius:6px;margin-top:8px}
+.gedung{width:100%;border-radius:6px}
+.merek{display:flex;align-items:center;gap:12px}
+.merek img{height:64px;background:#fff;padding:4px;border-radius:6px}
+.item small{color:var(--mut)}
+input,select,textarea,button{font:inherit;width:100%;padding:10px;margin-top:8px;border:1px solid #b8c8c4;border-radius:6px}
+button{background:var(--main);color:#fff;border:0;cursor:pointer}
+.kecil{width:auto;margin-right:8px}
+[hidden]{display:none!important}
+</style>
 </head>
 <body>
-<header><strong>Lost &amp; Found Kampus</strong><button id="keluar" hidden>Keluar</button></header>
-
-<main id="masukView">
-  <h1>Barang hilang? Cari di sini.</h1>
-  <form id="auth">
-    <label id="namaWrap" hidden>Nama <input id="nama"></label>
-    <label>Email <input id="email" type="email" required></label>
-    <label>Kata sandi <input id="sandi" type="password" minlength="6" required></label>
-    <button id="kirim">Masuk</button>
-    <button type="button" id="ganti" class="link">Belum punya akun? Daftar</button>
+<header>
+  <div class="merek"><img src="logo.png" alt="Logo UBBG"><div><h1>Lost & Found Kampus UBBG</h1><small>Universitas Bina Bangsa Getsempena, Banda Aceh</small></div></div>
+  <div id="akun" hidden><span id="nama"></span> <button class="kecil" id="keluar">Keluar</button></div>
+</header>
+<main>
+  <form id="masuk">
+    <img class="gedung" src="gedung.jpg" alt="Gedung UBBG">
+    <h2>Masuk atau daftar</h2>
+    <input id="user" placeholder="Username" required minlength="3">
+    <input id="pass" type="password" placeholder="Password (min. 6 karakter)" required minlength="6">
+    <button value="login">Masuk</button>
+    <button value="daftar">Daftar akun baru</button>
+    <p id="pesan" role="alert"></p>
+    <small>Akun dosen (demo): dosen / dosen123</small>
   </form>
-</main>
 
-<main id="appView" hidden>
-  <form id="lapor">
-    <h2>Buat laporan</h2>
-    <select id="jenis"><option value="hilang">Saya kehilangan</option><option value="temuan">Saya menemukan</option></select>
-    <input id="barang" placeholder="Nama barang" maxlength="80" required>
-    <input id="lokasi" placeholder="Lokasi" maxlength="80" required>
-    <input id="kontak" placeholder="No. WhatsApp / kontak" maxlength="40" required>
-    <textarea id="ket" placeholder="Ciri-ciri barang" maxlength="300"></textarea>
-    <label>Foto (opsional) <input id="foto" type="file" accept="image/*"></label>
-    <button>Kirim laporan</button>
-  </form>
-  <section>
-    <input id="cari" type="search" placeholder="Cari barang atau lokasi">
-    <select id="filter"><option value="">Semua laporan</option><option value="hilang">Hilang</option><option value="temuan">Temuan</option></select>
+  <section id="app" hidden>
+    <form id="lapor">
+      <h2>Buat laporan</h2>
+      <select name="jenis"><option>Hilang</option><option>Ditemukan</option></select>
+      <input name="barang" placeholder="Nama barang" required>
+      <input name="lokasi" placeholder="Lokasi di kampus (gedung, ruang kelas, parkiran)" required>
+      <input name="tanggal" type="date" required>
+      <input name="kontak" placeholder="Kontak (WhatsApp/email)" required>
+      <textarea name="ket" placeholder="Ciri-ciri barang"></textarea>
+      <label>Foto barang (opsional)<input name="foto" type="file" accept="image/*"></label>
+      <button>Kirim laporan</button>
+    </form>
+    <input id="cari" placeholder="Cari barang atau lokasi">
+    <label>Cari dengan foto<input id="cariFoto" type="file" accept="image/*"></label>
+    <button type="button" id="hapusFoto">Hapus pencarian foto</button>
     <div id="daftar"></div>
   </section>
 </main>
-<p id="pesan" role="status"></p>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const baca = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const simpan = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+const aman = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const hash = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))]
+  .map(b => b.toString(16).padStart(2, '0')).join('');
+
+let saya = baca('sesi', null);
+
+async function siapkan() {
+  const users = baca('users', {});
+  if (!users.dosen) { users.dosen = await hash('dosen123'); simpan('users', users); }
+  tampil();
+}
+
+$('masuk').onsubmit = async e => {
+  e.preventDefault();
+  const u = $('user').value.trim().toLowerCase();
+  const p = await hash($('pass').value);
+  const users = baca('users', {});
+  const ada = Object.hasOwn(users, u);
+  if (e.submitter.value === 'daftar') {
+    if (ada) return $('pesan').textContent = 'Username sudah dipakai. Pilih yang lain.';
+    users[u] = p; simpan('users', users);
+  } else if (!ada || users[u] !== p) {
+    return $('pesan').textContent = 'Username atau password salah.';
+  }
+  saya = u; simpan('sesi', u);
+  e.target.reset(); $('pesan').textContent = '';
+  tampil();
+};
+
+$('keluar').onclick = () => { saya = null; simpan('sesi', null); tampil(); };
+
+// perkecil foto agar muat di localStorage
+async function kecilkan(file) {
+  const img = await createImageBitmap(file);
+  const skala = Math.min(1, 1000 / Math.max(img.width, img.height));
+  const c = document.createElement('canvas');
+  c.width = img.width * skala; c.height = img.height * skala;
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.85);
+}
+
+// "ciri" foto = sebaran warnanya (64 kelompok)
+async function ciriWarna(file) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const g = c.getContext('2d');
+  g.drawImage(await createImageBitmap(file), 0, 0, 32, 32);
+  const p = g.getImageData(0, 0, 32, 32).data;
+  const h = Array(64).fill(0);
+  for (let i = 0; i < p.length; i += 4)
+    h[(p[i] >> 6) * 16 + (p[i + 1] >> 6) * 4 + (p[i + 2] >> 6)] += 1 / 1024;
+  return h;
+}
+const mirip = (a, b) => b ? a.reduce((n, v, i) => n + Math.min(v, b[i]), 0) : 0;
+let acuan = null;
+
+$('cariFoto').onchange = async e => {
+  const f = e.target.files[0];
+  try { acuan = f ? await ciriWarna(f) : null; }
+  catch { acuan = null; alert('Foto tidak bisa dibaca. Pilih file JPG atau PNG.'); }
+  tampil();
+};
+$('hapusFoto').onclick = () => { acuan = null; $('cariFoto').value = ''; tampil(); };
+
+$('lapor').onsubmit = async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    const f = data.foto;
+    data.ciri = f.size ? await ciriWarna(f) : null;
+    data.foto = f.size ? await kecilkan(f) : '';
+  }
+  catch { return alert('Foto tidak bisa dibaca. Pilih file JPG atau PNG.'); }
+  const list = baca('laporan', []);
+  list.unshift({ ...data, id: Date.now(), oleh: saya, selesai: false });
+  try { simpan('laporan', list); }
+  catch { return alert('Penyimpanan browser penuh. Hapus laporan lama.'); }
+  e.target.reset();
+  tampil();
+};
+
+$('cari').oninput = () => tampil();
+
+$('daftar').onclick = e => {
+  const { aksi, id } = e.target.dataset;
+  if (!aksi) return;
+  let list = baca('laporan', []);
+  if (aksi === 'selesai') list.find(x => x.id == id).selesai = true;
+  if (aksi === 'hapus' && confirm('Hapus laporan ini?')) list = list.filter(x => x.id != id);
+  simpan('laporan', list);
+  tampil();
+};
+
+function tampil() {
+  $('masuk').hidden = !!saya;
+  $('app').hidden = $('akun').hidden = !saya;
+  if (!saya) return;
+  $('nama').textContent = saya;
+  const q = $('cari').value.toLowerCase();
+  $('daftar').innerHTML = baca('laporan', [])
+    .filter(x => (x.barang + ' ' + x.lokasi).toLowerCase().includes(q))
+    .sort((a, b) => acuan ? mirip(acuan, b.ciri) - mirip(acuan, a.ciri) : 0)
+    .map(x => `<article class="item ${aman(x.jenis)}">
+      <h3>${aman(x.barang)} (${aman(x.jenis)}${x.selesai ? ', selesai' : ''})</h3>
+      <p>${aman(x.lokasi)}, ${aman(x.tanggal)}<br>${aman(x.ket)}<br>Kontak: ${aman(x.kontak)}${acuan && x.ciri ? `<br><b>Kemiripan warna: ${Math.round(mirip(acuan, x.ciri) * 100)}%</b>` : ''}</p>
+      ${x.foto ? `<img src="${aman(x.foto)}" alt="Foto ${aman(x.barang)}"><br>` : ''}
+      <small>Dilaporkan oleh ${aman(x.oleh)}</small><br>
+      ${saya === x.oleh || saya === 'dosen' ? `
+        ${x.selesai ? '' : `<button class="kecil" data-aksi="selesai" data-id="${x.id}">Tandai selesai</button>`}
+        <button class="kecil" data-aksi="hapus" data-id="${x.id}">Hapus</button>` : ''}
+    </article>`).join('') || '<p>Belum ada laporan.</p>';
+}
+
+siapkan();
+</script>
 </body>
 </html>
-
